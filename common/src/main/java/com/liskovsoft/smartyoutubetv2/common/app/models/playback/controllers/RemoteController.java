@@ -63,6 +63,10 @@ public class RemoteController extends BasePlayerController implements OnDataChan
         if (item != null) {
             Log.d(TAG, "Open video. Is remote connected: %s", mConnected);
             item.isRemote = mConnected;
+            // VideoStateController defaults to autoplay on each new item, including delayed queue changes.
+            if (mConnected && useBackgroundPlayer() && !getPlayer().getPlayWhenReady()) {
+                getController(VideoStateController.class).setPlayEnabled(false);
+            }
         }
     }
 
@@ -218,7 +222,7 @@ public class RemoteController extends BasePlayerController implements OnDataChan
     }
 
     private void postSeek(long positionMs) {
-        postState(positionMs, getPlayer().getDurationMs(), getPlayer().isPlaying() ? RemoteControlService.STATE_PLAYING : RemoteControlService.STATE_PAUSED);
+        postState(positionMs, getPlayer().getDurationMs(), getPlayer().getPlayWhenReady() ? RemoteControlService.STATE_PLAYING : RemoteControlService.STATE_PAUSED);
     }
 
     private void postIdle() {
@@ -290,7 +294,12 @@ public class RemoteController extends BasePlayerController implements OnDataChan
                 if (getPlayer() != null) {
                     getPlayer().showOverlay(false);
                 }
-                movePlayerToForeground();
+                if (!useBackgroundPlayer()) {
+                    movePlayerToForeground();
+                }
+                if (useBackgroundPlayer()) {
+                    getPlayer().setPlayWhenReady(false);
+                }
                 Video newVideo = Video.from(command.getVideoId());
                 newVideo.remotePlaylistId = command.getPlaylistId();
                 newVideo.playlistIndex = command.getPlaylistIndex();
@@ -302,7 +311,9 @@ public class RemoteController extends BasePlayerController implements OnDataChan
                 if (getPlayer() != null) {
                     getPlayer().showOverlay(false);
                 }
-                movePlayerToForeground();
+                if (!useBackgroundPlayer()) {
+                    movePlayerToForeground();
+                }
                 Video subsVideo = Video.from(command.getVideoId());
                 if (Helpers.equals(getVideo(), subsVideo)) {
                     subsVideo = getVideo();
@@ -366,8 +377,8 @@ public class RemoteController extends BasePlayerController implements OnDataChan
                 if (getPlayer() != null) {
                     foregroundForTransport();
                     getPlayer().setPlayWhenReady(true);
-                    //postStartPlaying(getController().getVideo(), true);
-                    postPlayState(RemoteControlService.STATE_PLAYING);
+                    // A retained background player may decline Play. Report the actual result.
+                    postPlayState(getPlayer().getPlayWhenReady() ? RemoteControlService.STATE_PLAYING : RemoteControlService.STATE_PAUSED);
                 } else if (mRemoteControlData.isForegroundOnTransportEnabled()) {
                     // Already connected
                     openNewVideo(getVideo() != null ? getVideo() : mRemoteControlData.getLastVideo());
@@ -518,8 +529,24 @@ public class RemoteController extends BasePlayerController implements OnDataChan
         }
     }
 
+    public boolean shouldKeepRemotePlayer(com.liskovsoft.smartyoutubetv2.common.app.views.PlaybackView player) {
+        return getPlayer() == player && !isRemoteDisabled() && !mRemoteControlData.isForegroundOnTransportEnabled();
+    }
+
+    private boolean useBackgroundPlayer() {
+        return !mRemoteControlData.isForegroundOnTransportEnabled() && getPlayer() != null &&
+                getMainController() != null && !getPlayer().isEmbed() && !Utils.isAppInForegroundFixed();
+    }
+
     private void openNewVideo(Video newVideo) {
-        if (Video.equals(getVideo(), newVideo) && getViewManager().isPlayerInForeground() && getPlayer() != null) { // same video already playing
+        if (newVideo != null && useBackgroundPlayer()) {
+            // Reuse the active player without starting a new activity.
+            if (!Video.equals(getVideo(), newVideo)) {
+                getMainController().onNewVideo(newVideo);
+                return;
+            }
+        }
+        if (Video.equals(getVideo(), newVideo) && (getViewManager().isPlayerInForeground() || useBackgroundPlayer()) && getPlayer() != null) { // same video already playing
             if (mNewVideoPositionMs > 0) {
                 getPlayer().setPositionMs(mNewVideoPositionMs);
                 mNewVideoPositionMs = 0;

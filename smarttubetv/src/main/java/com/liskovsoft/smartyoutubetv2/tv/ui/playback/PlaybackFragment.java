@@ -36,6 +36,7 @@ import com.github.vkay94.dtpv.DoubleTapPlayerView;
 import com.github.vkay94.dtpv.youtube.YouTubeOverlay;
 import com.github.vkay94.dtpv.youtube.YouTubeOverlay.PerformListener;
 import com.liskovsoft.smartyoutubetv2.common.prefs.RemoteControlData;
+import com.liskovsoft.smartyoutubetv2.common.app.models.playback.controllers.RemoteController;
 import com.liskovsoft.smartyoutubetv2.common.app.views.ViewManager;
 import com.google.android.exoplayer2.ControlDispatcher;
 import com.google.android.exoplayer2.DefaultControlDispatcher;
@@ -120,6 +121,7 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
     private RowsSupportFragment mRowsSupportFragment;
     private boolean mIsUIAnimationsEnabled = false;
     private boolean mIsEngineBlocked;
+    private boolean mRemotePauseOnly;
     private MediaSessionCompat mMediaSession;
     private MediaSessionConnector mMediaSessionConnector;
     private DoubleTapPlayerAdapter mDoubleTapPlayerAdapter;
@@ -202,6 +204,7 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
     @Override
     public void onStart() {
         super.onStart();
+        mRemotePauseOnly = false;
 
         // Fix controls pop-up on Activity start/resume.
         // Should be called on earlier stage.
@@ -220,13 +223,14 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
         super.onStop();
 
         if (Util.SDK_INT > 23) {
-            maybeReleasePlayer();
+            pauseRemoteOrRelease();
         }
     }
 
     @Override
     public void onResume() {
         super.onResume();
+        mRemotePauseOnly = false;
 
         if ((Util.SDK_INT <= 23 || mPlayer == null)) {
             initializePlayer();
@@ -248,7 +252,7 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
         mPlaybackPresenter.onViewPaused();
 
         if (Util.SDK_INT <= 23) {
-            maybeReleasePlayer();
+            pauseRemoteOrRelease();
         }
 
         showHideWidgets(false); // PIP mode fix
@@ -370,6 +374,21 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
     /**
      * Internal method. Intended for enclosed Activity.
      */
+    private void pauseRemoteOrRelease() {
+        // Preserve explicit background audio and PiP. Finish and destroy still release normally.
+        if (!isEngineBlocked() && mPlayer != null && getActivity() != null &&
+                !getActivity().isFinishing() && !getActivity().isChangingConfigurations() && !isEmbed()) {
+            RemoteController remote = mPlaybackPresenter.getController(RemoteController.class);
+            if (remote != null && remote.shouldKeepRemotePlayer(this)) {
+                // Keep the queue available without allowing a hidden player to start audio.
+                mRemotePauseOnly = true;
+                setPlayWhenReady(false);
+                return;
+            }
+        }
+        maybeReleasePlayer();
+    }
+
     public void maybeReleasePlayer() {
         if (isEngineBlocked()) {
             Log.d(TAG, "releasePlayer: Playback activity is blocked. Exiting...");
@@ -690,7 +709,7 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
                     return false;
                 }
 
-                boolean handled = super.dispatchSetPlayWhenReady(player, playWhenReady);
+                boolean handled = super.dispatchSetPlayWhenReady(player, playWhenReady && !mRemotePauseOnly);
                 if (handled) foregroundForMediaControl();
                 return handled;
             }
@@ -1026,7 +1045,7 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
 
     @Override
     public void setPlayWhenReady(boolean play) {
-        mExoPlayerController.setPlayWhenReady(play);
+        mExoPlayerController.setPlayWhenReady(play && !mRemotePauseOnly);
     }
 
     @Override
