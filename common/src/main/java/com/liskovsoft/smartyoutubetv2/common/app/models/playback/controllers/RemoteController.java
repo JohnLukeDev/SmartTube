@@ -355,55 +355,55 @@ public class RemoteController extends BasePlayerController implements OnDataChan
             case Command.TYPE_SEEK:
                 if (getPlayer() != null) {
                     getPlayer().showOverlay(false);
-                    movePlayerToForeground();
+                    foregroundForTransport();
                     getPlayer().setPositionMs(command.getCurrentTimeMs());
                     postSeek(command.getCurrentTimeMs());
-                } else {
+                } else if (mRemoteControlData.isForegroundOnTransportEnabled()) {
                     openNewVideo(getVideo());
                 }
                 break;
             case Command.TYPE_PLAY:
                 if (getPlayer() != null) {
-                    movePlayerToForeground();
+                    foregroundForTransport();
                     getPlayer().setPlayWhenReady(true);
                     //postStartPlaying(getController().getVideo(), true);
                     postPlayState(RemoteControlService.STATE_PLAYING);
-                } else {
+                } else if (mRemoteControlData.isForegroundOnTransportEnabled()) {
                     // Already connected
                     openNewVideo(getVideo() != null ? getVideo() : mRemoteControlData.getLastVideo());
                 }
                 break;
             case Command.TYPE_PAUSE:
                 if (getPlayer() != null) {
-                    movePlayerToForeground();
+                    foregroundForTransport();
                     getPlayer().setPlayWhenReady(false);
                     //postStartPlaying(getController().getVideo(), false);
                     postPlayState(RemoteControlService.STATE_PAUSED);
-                } else {
+                } else if (mRemoteControlData.isForegroundOnTransportEnabled()) {
                     // Already connected
                     openNewVideo(getVideo() != null ? getVideo() : mRemoteControlData.getLastVideo());
                 }
                 break;
             case Command.TYPE_NEXT:
-                if (getMainController() != null) {
-                    movePlayerToForeground();
+                if (getMainController() != null && getPlayer() != null) {
+                    foregroundForTransport();
                     getController(VideoLoaderController.class).loadNext();
-                } else {
+                } else if (mRemoteControlData.isForegroundOnTransportEnabled()) {
                     openNewVideo(getVideo());
                 }
                 break;
             case Command.TYPE_PREVIOUS:
                 if (getMainController() != null && getPlayer() != null) {
-                    movePlayerToForeground();
+                    foregroundForTransport();
                     // Switch immediately. Skip position reset logic.
                     getController(VideoLoaderController.class).loadPrevious();
-                } else {
+                } else if (mRemoteControlData.isForegroundOnTransportEnabled()) {
                     openNewVideo(getVideo());
                 }
                 break;
             case Command.TYPE_GET_STATE:
                 if (getPlayer() != null) {
-                    getViewManager().moveAppToForeground();
+                    // A status query must never navigate, wake the screen or resume playback.
                     postStartPlaying(getVideo(), getPlayer().isPlaying() ? RemoteControlService.STATE_PLAYING : RemoteControlService.STATE_PAUSED);
                 } else {
                     postStartPlaying(null, RemoteControlService.STATE_PAUSED);
@@ -529,6 +529,13 @@ public class RemoteController extends BasePlayerController implements OnDataChan
             newVideo.isRemote = true;
             getPlaybackPresenter().openVideo(newVideo);
         }
+    }
+
+    private void foregroundForTransport() {
+        if (!mRemoteControlData.isForegroundOnTransportEnabled() || getViewManager().isPlayerInForeground()) {
+            return;
+        }
+        getViewManager().movePlayerToForeground();
     }
 
     private void movePlayerToForeground() {

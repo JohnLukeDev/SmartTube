@@ -35,6 +35,8 @@ import com.github.vkay94.dtpv.DoubleTapPlayerAdapter;
 import com.github.vkay94.dtpv.DoubleTapPlayerView;
 import com.github.vkay94.dtpv.youtube.YouTubeOverlay;
 import com.github.vkay94.dtpv.youtube.YouTubeOverlay.PerformListener;
+import com.liskovsoft.smartyoutubetv2.common.prefs.RemoteControlData;
+import com.liskovsoft.smartyoutubetv2.common.app.views.ViewManager;
 import com.google.android.exoplayer2.ControlDispatcher;
 import com.google.android.exoplayer2.DefaultControlDispatcher;
 import com.google.android.exoplayer2.DefaultRenderersFactory;
@@ -607,6 +609,16 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
         });
     }
 
+    private void foregroundForMediaControl() {
+        if (getContext() == null || !RemoteControlData.instance(getContext()).isForegroundOnTransportEnabled()) {
+            return;
+        }
+        ViewManager views = ViewManager.instance(getContext());
+        if (!views.isPlayerInForeground()) {
+            views.movePlayerToForeground();
+        }
+    }
+
     private void createMediaSession() {
         if (VERSION.SDK_INT <= 19 || getContext() == null) {
             // Fix Android 4.4 bug: java.lang.IllegalArgumentException: MediaButtonReceiver component may not be null
@@ -656,11 +668,13 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
 
             @Override
             public void onSkipToPrevious(Player player, ControlDispatcher controlDispatcher) {
+                foregroundForMediaControl();
                 mPlaybackPresenter.onPreviousClicked();
             }
 
             @Override
             public void onSkipToNext(Player player, ControlDispatcher controlDispatcher) {
+                foregroundForMediaControl();
                 mPlaybackPresenter.onNextClicked();
             }
         });
@@ -676,7 +690,16 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
                     return false;
                 }
 
-                return super.dispatchSetPlayWhenReady(player, playWhenReady);
+                boolean handled = super.dispatchSetPlayWhenReady(player, playWhenReady);
+                if (handled) foregroundForMediaControl();
+                return handled;
+            }
+
+            @Override
+            public boolean dispatchSeekTo(Player player, int windowIndex, long positionMs) {
+                boolean handled = super.dispatchSeekTo(player, windowIndex, positionMs);
+                if (handled) foregroundForMediaControl();
+                return handled;
             }
         });
     }

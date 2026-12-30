@@ -53,6 +53,8 @@
     <string name="settings_themes">Themes</string>
     <string name="settings_other">Other</string>
     <string name="settings_player">Player</string>
+    <string name="foreground_on_transport">Bring SmartTube to the foreground on media controls</string>
+    <string name="foreground_on_transport_summary">Play, pause, seek, fast-forward, rewind, next and previous can reopen the player. When off, controls target an active player without switching apps. Starting a new cast still opens SmartTube.</string>
     <string name="settings_language">Language</string>
     <string name="settings_linked_devices">Linked devices</string>
     <string name="settings_about">About</string>

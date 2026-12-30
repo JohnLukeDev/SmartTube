@@ -34,6 +34,10 @@ public class BootDialogPresenter extends BasePresenter<Void> {
     }
 
     private void startUpdatePresenter() {
+        // Community installs use their own package and signing certificate.
+        if ("org.smarttube.community".equals(getContext().getPackageName())) {
+            return;
+        }
         AppUpdatePresenter updatePresenter = AppUpdatePresenter.instance(getContext());
         //updatePresenter.setOnDone(this::startBridgePresenter);
         updatePresenter.start(false);

@@ -56,6 +56,11 @@ public class RemoteControlSettingsPresenter extends BasePresenter<Void> {
     private void createAndShowDialog() {
         AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
 
+        settingsPresenter.appendSingleSwitch(UiOptionItem.from(
+                getContext().getString(R.string.foreground_on_transport),
+                getContext().getString(R.string.foreground_on_transport_summary),
+                item -> mRemoteControlData.setForegroundOnTransportEnabled(item.isSelected()),
+                mRemoteControlData.isForegroundOnTransportEnabled()));
         appendDeviceLinkSwitch(settingsPresenter);
         appendDialSwitch(settingsPresenter);
         appendAddDeviceButton(settingsPresenter);

@@ -119,6 +119,16 @@ public class RemoteControlData extends DataChangeBase {
         return mIsConnectedBefore;
     }
 
+    private static final String FOREGROUND_ON_TRANSPORT = "foreground_on_transport";
+
+    public boolean isForegroundOnTransportEnabled() {
+        return Boolean.parseBoolean(mAppPrefs.getData(FOREGROUND_ON_TRANSPORT));
+    }
+
+    public void setForegroundOnTransportEnabled(boolean enabled) {
+        mAppPrefs.setData(FOREGROUND_ON_TRANSPORT, Boolean.toString(enabled));
+    }
+
     private void restoreState() {
         String data = mAppPrefs.getData(DEVICE_LINK_DATA);
 
